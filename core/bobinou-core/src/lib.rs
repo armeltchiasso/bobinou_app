@@ -21,6 +21,7 @@ pub mod chiffrage;
 pub mod niveau;
 pub mod redressement;
 pub mod tons;
+pub mod zones;
 
 pub use bandes::{decouper, recouvrement_cm, Bande, RECOUVREMENT_CM};
 pub use chiffrage::{chiffrer, contextures, Chiffrage, Contexture, ErreurChiffrage};

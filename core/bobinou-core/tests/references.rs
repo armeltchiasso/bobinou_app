@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use bobinou_core::redressement::{self, Point};
-use bobinou_core::tons;
+use bobinou_core::{tons, zones};
 use image::RgbImage;
 use serde_json::Value;
 
@@ -134,6 +134,40 @@ fn reduction_de_palette_retrouve_le_prototype() {
                 let ecart = (part(t) - py_part).abs() * 100.0;
                 assert!(ecart < 0.5, "{nom} : ton {py_rvb:?} couvre {:.2} % contre {:.2} %", part(t) * 100.0, py_part * 100.0);
             }
+        }
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// 3. Nettoyage des zones sous l'aire minimale
+// --------------------------------------------------------------------------- //
+
+fn aire_min_cm2(nom: &str) -> f64 {
+    match nom {
+        "fin" => 0.5,
+        "moyen" => 2.0,
+        "large" => 8.0,
+        autre => panic!("niveau inconnu {autre}"),
+    }
+}
+
+fn gris(chemin: &Path) -> image::GrayImage {
+    image::open(chemin).unwrap().to_luma8()
+}
+
+#[test]
+fn nettoyage_retrouve_le_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        for n in niveaux(&r) {
+            let nom = n["niveau"].as_str().unwrap();
+            let tons = gris(&dossier.join(format!("{nom}_tons.png")));
+            let attendu = gris(&dossier.join(format!("{nom}_nets.png")));
+            let aire_min_px = aire_min_cm2(nom) * redressement::PX_PAR_CM.powi(2);
+            let obtenu = zones::nettoyer(&tons, aire_min_px);
+            // même algorithme, mêmes règles d'égalité : au pixel près
+            let differents = obtenu.pixels().zip(attendu.pixels()).filter(|(a, b)| a != b).count();
+            assert_eq!(differents, 0, "{nom} : {differents} pixels diffèrent sur {dossier:?}");
         }
     }
 }
