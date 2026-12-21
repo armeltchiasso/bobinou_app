@@ -19,6 +19,8 @@ uniffi::setup_scaffolding!();
 pub mod bandes;
 pub mod chiffrage;
 pub mod niveau;
+pub mod redressement;
+pub mod tons;
 
 pub use bandes::{decouper, recouvrement_cm, Bande, RECOUVREMENT_CM};
 pub use chiffrage::{chiffrer, contextures, Chiffrage, Contexture, ErreurChiffrage};
