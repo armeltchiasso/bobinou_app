@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use bobinou_core::redressement::{self, Point};
-use bobinou_core::{tons, zones};
+use bobinou_core::{tons, traces, zones};
 use image::RgbImage;
 use serde_json::Value;
 
@@ -168,6 +168,73 @@ fn nettoyage_retrouve_le_prototype() {
             // même algorithme, mêmes règles d'égalité : au pixel près
             let differents = obtenu.pixels().zip(attendu.pixels()).filter(|(a, b)| a != b).count();
             assert_eq!(differents, 0, "{nom} : {differents} pixels diffèrent sur {dossier:?}");
+        }
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// 4. Vectorisation, simplification et miroir
+// --------------------------------------------------------------------------- //
+
+fn tolerance_mm(nom: &str) -> f64 {
+    match nom {
+        "fin" => 0.6,
+        "moyen" => 1.5,
+        "large" => 3.0,
+        autre => panic!("niveau inconnu {autre}"),
+    }
+}
+
+fn boite(points: impl Iterator<Item = (f64, f64)>) -> [f64; 4] {
+    points.fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |[x0, y0, x1, y1], (x, y)| {
+        [x0.min(x), y0.min(y), x1.max(x), y1.max(y)]
+    })
+}
+
+#[test]
+fn vectorisation_retrouve_le_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        let (largeur, hauteur) = (f(&r["largeur_cm"]), f(&r["hauteur_cm"]));
+        for n in niveaux(&r) {
+            let nom = n["niveau"].as_str().unwrap();
+            let nets = gris(&dossier.join(format!("{nom}_nets.png")));
+            let zones = traces::vectoriser(&nets, tolerance_mm(nom), aire_min_cm2(nom));
+            let zones = traces::miroir(traces::vers_repere_tissage(zones, hauteur), largeur);
+            let py = n["zones"].as_array().unwrap();
+            let m = &n["mesures"];
+
+            // le suivi de bord est le même algorithme : les zones sont les mêmes
+            assert_eq!(zones.len() as u64, m["zones_fermees"].as_u64().unwrap(), "{nom} : nombre de zones");
+
+            for z in py {
+                let ton = z["ton"].as_u64().unwrap() as u32;
+                let aire = f(&z["aire_cm2"]);
+                let rust = zones
+                    .iter()
+                    .filter(|r| r.ton == ton)
+                    .min_by(|a, b| (a.aire_cm2 - aire).abs().total_cmp(&(b.aire_cm2 - aire).abs()))
+                    .unwrap_or_else(|| panic!("{nom} : ton {ton} absent"));
+                // la simplification ne choisit pas toujours les mêmes sommets ; chaque
+                // côté reste à moins d'une tolérance du bord, ce qui borne l'écart d'aire
+                let marge = 0.01 * aire + 0.5 * f(&z["perimetre_cm"]) * tolerance_mm(nom) / 10.0;
+                assert!((rust.aire_cm2 - aire).abs() <= marge, "{nom} : aire {} contre {aire}", rust.aire_cm2);
+                assert_eq!(rust.trous_cm.len() as u64, z["trous"].as_u64().unwrap(), "{nom} : trous du ton {ton}");
+                // miroir et repère du tissage : la zone est au même endroit
+                let attendu = boite(z["contour_cm"].as_array().unwrap().iter().map(|p| (f(&p[0]), f(&p[1]))));
+                let obtenu = boite(rust.contour_cm.iter().map(|p| (p.x, p.y)));
+                for (a, b) in attendu.iter().zip(obtenu) {
+                    assert!((a - b).abs() < 0.2, "{nom} : boîte {obtenu:?} contre {attendu:?}");
+                }
+            }
+
+            let sommets: u32 = zones.iter().map(|z| z.sommets).sum();
+            let sommets_py = m["sommets_total"].as_u64().unwrap() as f64;
+            assert!((f64::from(sommets) - sommets_py).abs() <= 0.1 * sommets_py, "{nom} : {sommets} sommets contre {sommets_py}");
+            let longueur: f64 = zones.iter().map(|z| z.perimetre_cm).sum();
+            let longueur_py = f(&m["longueur_tracee_cm"]);
+            assert!((longueur - longueur_py).abs() <= 0.02 * longueur_py, "{nom} : {longueur:.1} cm tracés contre {longueur_py}");
+            eprintln!("{nom} : {} zones, {sommets} sommets ({sommets_py}), {longueur:.1} cm ({longueur_py})", zones.len());
         }
     }
 }
