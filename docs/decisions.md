@@ -113,6 +113,27 @@ contextures une table (2 à 8 fils/cm). Comme le facteur 2 écrase tout, `Chiffr
 un champ **« j'ai pesé mon essai »** — la méthode du métier, et une compétence évaluée au
 BMA.
 
+## 2026-12-21 · Stack : un cœur Rust, une interface native, Android d'abord
+
+Tout ce qui calcule vit dans une bibliothèque Rust, `core/bobinou-core` : redressement,
+réduction de palette, zones, miroir, bandes, PDF, chiffrage. L'interface est native et
+ne fait qu'afficher : **Kotlin + Jetpack Compose** d'abord, **SwiftUI** ensuite. Le pont
+est généré par **UniFFI** — les mêmes types Rust deviennent des classes Kotlin
+aujourd'hui, des structs Swift demain. Le passage à iOS ne réécrit donc que les écrans,
+la caméra et l'impression.
+
+Le cœur reste en **Rust pur** : `image`, `imageproc`, `kmeans_colors`, `vtracer`, `geo`,
+`krilla` ou `printpdf`. Pas de liaison OpenCV — elle complique la compilation croisée
+pour le NDK et alourdit l'APK. Pas d'`imagequant` non plus, sous GPL.
+
+Le prototype Python reste la référence : chaque étape portée en Rust doit retrouver ses
+chiffres, sur les mêmes photos, avant de passer à la suivante.
+
+Écarté : l'interface tout-Rust (Dioxus, Slint, Tauri 2 mobile), dont la caméra et
+l'impression sont encore fragiles et qui rendrait mal la direction Atelier ; Flutter ou
+React Native sur un cœur Rust, qui ajoutent un troisième langage sans rien apporter que
+Compose et SwiftUI n'offrent déjà.
+
 ## En suspens
 
 - **Le fil de progression** (V8 / série V3) : la barre devient un fil qui dessine le

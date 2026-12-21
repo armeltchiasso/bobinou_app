@@ -1,0 +1,15 @@
+# Rust
+core/target/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+*.apk
+
+# Éditeurs
+.idea/
+.vscode/
+*.iml
