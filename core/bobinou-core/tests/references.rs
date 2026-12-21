@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use bobinou_core::redressement::{self, Point};
-use bobinou_core::{tons, traces, zones};
+use bobinou_core::{bandes, pdf, tons, traces, zones};
 use image::RgbImage;
 use serde_json::Value;
 
@@ -235,6 +235,42 @@ fn vectorisation_retrouve_le_prototype() {
             let longueur_py = f(&m["longueur_tracee_cm"]);
             assert!((longueur - longueur_py).abs() <= 0.02 * longueur_py, "{nom} : {longueur:.1} cm tracés contre {longueur_py}");
             eprintln!("{nom} : {} zones, {sommets} sommets ({sommets_py}), {longueur:.1} cm ({longueur_py})", zones.len());
+        }
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// 5. PDF 1:1 en bandes
+// --------------------------------------------------------------------------- //
+
+fn pas_cm(nom: &str) -> u32 {
+    if nom == "large" { 40 } else { 20 }
+}
+
+#[test]
+fn pdf_retrouve_la_pagination_du_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        let (largeur, hauteur) = (f(&r["largeur_cm"]), f(&r["hauteur_cm"]));
+        for n in niveaux(&r) {
+            let nom = n["niveau"].as_str().unwrap();
+            let m = &n["mesures"];
+            let bandes = bandes::decouper(hauteur, pas_cm(nom), bandes::RECOUVREMENT_CM);
+            let cordeaux: Vec<f64> = bandes.iter().map(|b| b.cordeau_cm).collect();
+            let cordeaux_py: Vec<f64> = m["cordeaux_cm"].as_array().unwrap().iter().map(f).collect();
+            assert_eq!(cordeaux, cordeaux_py, "{nom}");
+
+            let par_bande = pdf::paginer(&bandes, largeur);
+            let par_bande_py: Vec<u32> =
+                m["pages_par_bande"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect();
+            assert_eq!(par_bande, par_bande_py, "{nom}");
+
+            let nets = gris(&dossier.join(format!("{nom}_nets.png")));
+            let zones = traces::vectoriser(&nets, tolerance_mm(nom), aire_min_cm2(nom));
+            let zones = traces::miroir(traces::vers_repere_tissage(zones, hauteur), largeur);
+            let cartouche = pdf::Cartouche { nom_modele: "essai", niveau: nom };
+            let pages = pdf::pages(&zones, &bandes, largeur, &cartouche);
+            assert_eq!(pages.len() as u64, m["pages_a4"].as_u64().unwrap(), "{nom}");
         }
     }
 }
