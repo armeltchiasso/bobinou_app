@@ -30,6 +30,7 @@ import numpy as np
 
 import calque
 
+GRAINES = 12
 SORTIE = Path(__file__).resolve().parent.parent / "core/bobinou-core/tests/references"
 
 # Six tons francs, dans l'esprit de la planche d'IMG_1217.
@@ -137,6 +138,23 @@ def references(photo: np.ndarray, coins: np.ndarray, largeur: float, hauteur: fl
             "mesures": m,
         })
 
+    # Les k-moyennes partent au hasard : la chaîne complète ne retombe pas sur les
+    # mêmes petits tons d'une graine à l'autre, chez le prototype lui-même. Le cœur
+    # doit tomber dans la dispersion du prototype, pas sur un tirage particulier.
+    for niveau, sortie in zip(calque.NIVEAUX, resultat["niveaux"]):
+        tirages = []
+        for graine in range(GRAINES):
+            cv2.setRNGSeed(graine)
+            labels, _ = calque.quantifier(rect, niveau.tons)
+            nets = calque.nettoyer(labels, niveau.aire_min_cm2 * calque.PX_PAR_CM ** 2)
+            zones = calque.vectoriser(nets, niveau)
+            tirages.append((len(zones), sum(z.perimetre_cm for z in zones)))
+        sortie["dispersion"] = {
+            "graines": GRAINES,
+            "zones": [min(t[0] for t in tirages), max(t[0] for t in tirages)],
+            "longueur_tracee_cm": [min(t[1] for t in tirages), max(t[1] for t in tirages)],
+        }
+
     def brut(o):
         if isinstance(o, np.integer):
             return int(o)
@@ -151,7 +169,8 @@ def references(photo: np.ndarray, coins: np.ndarray, largeur: float, hauteur: fl
         m = n["mesures"]
         print(f"  {n['niveau']:<6} zones {m['zones_fermees']:>4}  sommets "
               f"{m['sommets_total']:>5}  tracé {m['longueur_tracee_cm']:>8} cm  "
-              f"pages {m['pages_a4']}")
+              f"pages {m['pages_a4']}  dispersion {n['dispersion']['zones']} zones, "
+              f"{[round(v) for v in n['dispersion']['longueur_tracee_cm']]} cm")
 
 
 def main():

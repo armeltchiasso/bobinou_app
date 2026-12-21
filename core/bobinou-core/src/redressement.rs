@@ -94,7 +94,12 @@ mod tests {
 
     #[test]
     fn les_coins_se_rangent_dans_le_sens_horaire() {
-        let coins = [Point::new(725., 1610.), Point::new(130., 530.), Point::new(135., 1600.), Point::new(730., 545.)];
+        let coins = [
+            Point::new(725., 1610.),
+            Point::new(130., 530.),
+            Point::new(135., 1600.),
+            Point::new(730., 545.),
+        ];
         let [hg, hd, bd, bg] = ordonner_coins(coins);
         assert_eq!((hg, hd, bd, bg), (coins[1], coins[3], coins[0], coins[2]));
     }

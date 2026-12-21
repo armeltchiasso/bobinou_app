@@ -185,7 +185,9 @@ pub fn vectoriser(labels: &GrayImage, tolerance_mm: f64, aire_min_cm2: f64) -> V
                 .iter()
                 .enumerate()
                 .filter(|(j, t)| {
-                    t.border_type == BorderType::Hole && t.parent == Some(i) && aire(&chaines[*j]) >= aire_min_px
+                    t.border_type == BorderType::Hole
+                        && t.parent == Some(i)
+                        && aire(&chaines[*j]) >= aire_min_px
                 })
                 .map(|(j, _)| simplifier(&chaines[j], eps_px))
                 .collect();
@@ -261,7 +263,8 @@ mod tests {
 
     #[test]
     fn un_cercle_se_simplifie_selon_la_tolerance() {
-        let cercle: Vec<Px> = (0..360).map(|d| f64::from(d).to_radians()).map(|a| (100.0 * a.cos(), 100.0 * a.sin())).collect();
+        let cercle: Vec<Px> =
+            (0..360).map(|d| f64::from(d).to_radians()).map(|a| (100.0 * a.cos(), 100.0 * a.sin())).collect();
         let fin = simplifier(&cercle, 0.5).len();
         let large = simplifier(&cercle, 5.0).len();
         assert!(large < fin && large >= 8, "{large} / {fin}");

@@ -96,7 +96,8 @@ mod tests {
     #[test]
     fn a_egalite_le_plus_petit_ton_l_emporte() {
         // un pixel isolé au centre, quatre voisins de chaque ton
-        let mut img = GrayImage::from_fn(3, 3, |x, y| Luma([if x == 0 || (x == 1 && y == 0) { 4 } else { 1 }]));
+        let mut img =
+            GrayImage::from_fn(3, 3, |x, y| Luma([if x == 0 || (x == 1 && y == 0) { 4 } else { 1 }]));
         img.put_pixel(1, 1, Luma([9]));
         let net = nettoyer(&img, 2.0);
         assert_eq!(net.get_pixel(1, 1).0[0], 1);
