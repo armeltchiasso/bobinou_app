@@ -1,0 +1,15 @@
+[package]
+name = "bobinou-core"
+description = "Le métier de Bobinou : du modèle photographié au calque, et le chiffrage matière."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+# lib pour les tests, cdylib pour Android (.so), staticlib pour iOS (XCFramework).
+crate-type = ["lib", "cdylib", "staticlib"]
+name = "bobinou_core"
+
+[dependencies]
+uniffi.workspace = true
+thiserror.workspace = true

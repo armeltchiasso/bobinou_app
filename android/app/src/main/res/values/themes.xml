@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème de fenêtre seulement : tout le reste est dans BobinouTheme (Compose). -->
+    <style name="Theme.Bobinou" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <color name="ground">#F7F2E9</color>
+</resources>

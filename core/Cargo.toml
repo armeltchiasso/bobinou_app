@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["bobinou-core", "uniffi-bindgen"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "UNLICENSED"
+
+[workspace.dependencies]
+uniffi = "0.28"
+thiserror = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

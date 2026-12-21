@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "app.bobinou.core"
+cdylib_name = "bobinou_core"
+
+[bindings.swift]
+module_name = "BobinouCore"
