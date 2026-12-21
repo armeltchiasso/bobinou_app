@@ -12,6 +12,7 @@ la laine qu'il faut pour le tisser.
 | `android/` | L'app Android (Kotlin + Jetpack Compose) |
 
 La stack et ce qui l'a décidée : [`docs/decisions.md`](docs/decisions.md).
+Où on en est : [`docs/avancement.md`](docs/avancement.md).
 
 ## Outils
 

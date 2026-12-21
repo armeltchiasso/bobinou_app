@@ -134,6 +134,14 @@ l'impression sont encore fragiles et qui rendrait mal la direction Atelier ; Flu
 React Native sur un cœur Rust, qui ajoutent un troisième langage sans rien apporter que
 Compose et SwiftUI n'offrent déjà.
 
+## 2026-12-21 · Portage du calque : le suivi de bord d'OpenCV, pas `vtracer`
+
+`vtracer` refait sa propre réduction de couleurs et rend des courbes de Bézier : avec
+lui, on ne retrouvait ni les zones, ni les sommets, ni la longueur tracée du prototype.
+Le cœur suit les bords avec `imageproc::contours` — l'algorithme de Suzuki et Abe, celui
+d'OpenCV — et simplifie avec `geo`. Pour le PDF, `printpdf` plutôt que `krilla` : les
+polices standard y sont intégrées, rien à embarquer dans l'APK.
+
 ## En suspens
 
 - **Le fil de progression** (V8 / série V3) : la barre devient un fil qui dessine le
