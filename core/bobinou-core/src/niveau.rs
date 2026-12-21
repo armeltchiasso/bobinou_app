@@ -11,6 +11,17 @@ pub enum Detail {
     Large,
 }
 
+impl Detail {
+    /// Le nom que porte le cartouche du calque.
+    pub fn nom(self) -> &'static str {
+        match self {
+            Detail::Fin => "fin",
+            Detail::Moyen => "moyen",
+            Detail::Large => "large",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
 pub struct Niveau {
     /// Taille de la palette réduite.

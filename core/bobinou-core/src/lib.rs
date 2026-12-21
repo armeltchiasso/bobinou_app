@@ -5,18 +5,25 @@
 //! deviennent des classes Kotlin et des structs Swift.
 //!
 //! Le prototype Python (`../prototype`) reste la référence : chaque module porté
-//! doit retrouver ses chiffres. Portés pour l'instant :
+//! doit retrouver ses chiffres (`tests/references.rs`, sur les sorties de
+//! `prototype/references.py`). Portés :
 //!
-//!   * `niveau`    — le curseur de détail et ses trois conséquences ;
-//!   * `bandes`    — la découpe du calque en bandes avec cordeau ;
-//!   * `chiffrage` — le poids de trame et de chaîne.
+//!   * `niveau`       — le curseur de détail et ses trois conséquences ;
+//!   * `redressement` — la photo remise d'aplomb, à l'échelle de l'ouvrage ;
+//!   * `tons`         — la réduction de palette, en Lab ;
+//!   * `zones`        — les îlots sous l'aire minimale absorbés ;
+//!   * `traces`       — vectorisation, simplification, miroir ;
+//!   * `bandes`       — la découpe du calque en bandes avec cordeau ;
+//!   * `pdf`          — le calque 1:1 imprimable, témoin de 100 mm compris ;
+//!   * `calque`       — la chaîne complète, telle que l'interface l'appelle ;
+//!   * `chiffrage`    — le poids de trame et de chaîne.
 //!
-//! Restent à porter : redressement, réduction de palette, zones, vectorisation,
-//! miroir des tracés, PDF.
+//! Reste à porter : la détection automatique des coins (`trouver_coins.py`).
 
 uniffi::setup_scaffolding!();
 
 pub mod bandes;
+pub mod calque;
 pub mod chiffrage;
 pub mod niveau;
 pub mod pdf;
@@ -26,5 +33,8 @@ pub mod traces;
 pub mod zones;
 
 pub use bandes::{decouper, recouvrement_cm, Bande, RECOUVREMENT_CM};
+pub use calque::{agrandissement, calque_pdf, tracer_calque, Calque, ErreurCalque, Mesures, Ton};
 pub use chiffrage::{chiffrer, contextures, Chiffrage, Contexture, ErreurChiffrage};
 pub use niveau::{niveau, Detail, Niveau};
+pub use redressement::Point;
+pub use traces::Zone;

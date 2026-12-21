@@ -1808,6 +1808,17 @@
       "part_pct": 0.0
      }
     ]
+   },
+   "dispersion": {
+    "graines": 12,
+    "zones": [
+     13,
+     20
+    ],
+    "longueur_tracee_cm": [
+     1072.4404789447785,
+     1598.3326271474361
+    ]
    }
   },
   {
@@ -2665,6 +2676,17 @@
       "part_pct": 0.0
      }
     ]
+   },
+   "dispersion": {
+    "graines": 12,
+    "zones": [
+     10,
+     14
+    ],
+    "longueur_tracee_cm": [
+     964.4832325935364,
+     1393.964310503006
+    ]
    }
   },
   {
@@ -3154,6 +3176,17 @@
       "surface_cm2": 107.1,
       "part_pct": 7.1
      }
+    ]
+   },
+   "dispersion": {
+    "graines": 12,
+    "zones": [
+     9,
+     9
+    ],
+    "longueur_tracee_cm": [
+     803.7979938507079,
+     803.9993961334228
     ]
    }
   }

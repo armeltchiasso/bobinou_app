@@ -11,8 +11,9 @@
 //! (y = 0 au départ, en bas) s'y pose tel quel.
 
 use printpdf::{
-    BuiltinFont, Color, CurTransMat, Line, LinePoint, LineDashPattern, Mm, Op, PaintMode, PdfDocument,
-    PdfFontHandle, PdfPage, PdfSaveOptions, Point, Polygon, PolygonRing, Pt, Rect, Rgb, TextItem, WindingOrder,
+    BuiltinFont, Color, CurTransMat, Line, LineDashPattern, LinePoint, Mm, Op, PaintMode, PdfDocument,
+    PdfFontHandle, PdfPage, PdfSaveOptions, Point, Polygon, PolygonRing, Pt, Rect, Rgb, TextItem,
+    WindingOrder,
 };
 
 use crate::bandes::Bande;
@@ -139,8 +140,7 @@ fn page(
         if haut_y < bande.y_bas_cm || bas > bande.y_haut_cm || anneau.is_empty() {
             continue; // l'anneau est entièrement hors de la bande
         }
-        let points =
-            anneau.iter().map(|p| pt(p.x as f32 * cm, (p.y - bande.y_bas_cm) as f32 * cm)).collect();
+        let points = anneau.iter().map(|p| pt(p.x as f32 * cm, (p.y - bande.y_bas_cm) as f32 * cm)).collect();
         ops.push(Op::DrawPolygon {
             polygon: Polygon {
                 rings: vec![PolygonRing { points }],
@@ -217,7 +217,15 @@ pub fn pages(zones: &[Zone], bandes: &[Bande], largeur_cm: f64, cartouche: &Cart
         let (n_col, n_lig) = grille(bande, largeur_cm);
         for lig in 0..n_lig {
             for col in 0..n_col {
-                pages.push(page(zones, bande, bandes.len(), largeur_cm, (col, lig), (n_col, n_lig), cartouche));
+                pages.push(page(
+                    zones,
+                    bande,
+                    bandes.len(),
+                    largeur_cm,
+                    (col, lig),
+                    (n_col, n_lig),
+                    cartouche,
+                ));
             }
         }
     }
@@ -280,8 +288,10 @@ mod tests {
         let pages = pages(&carre(), &bandes, 30.0, &CARTOUCHE_TEST);
         assert_eq!(pages.len() as u32, paginer(&bandes, 30.0).iter().sum::<u32>());
         for ops in &pages {
-            let temoin: Vec<_> =
-                lignes(ops).into_iter().filter(|&(_, y1, _, y2)| y1 == y2 && (y1 - 6.5 * MM).abs() < 1e-3).collect();
+            let temoin: Vec<_> = lignes(ops)
+                .into_iter()
+                .filter(|&(_, y1, _, y2)| y1 == y2 && (y1 - 6.5 * MM).abs() < 1e-3)
+                .collect();
             assert_eq!(temoin.len(), 1);
             let (x1, _, x2, _) = temoin[0];
             assert!(((x2 - x1) / MM - 100.0).abs() < 1e-3, "{} mm", (x2 - x1) / MM);
@@ -292,9 +302,12 @@ mod tests {
     #[test]
     fn le_cordeau_est_tirete_a_sa_hauteur_dans_la_bande() {
         let bandes = decouper(50.0, 20, RECOUVREMENT_CM);
-        let ops = page(&carre(), &bandes[1], bandes.len(), 30.0, (0, 0), grille(&bandes[1], 30.0), &CARTOUCHE_TEST);
+        let ops =
+            page(&carre(), &bandes[1], bandes.len(), 30.0, (0, 0), grille(&bandes[1], 30.0), &CARTOUCHE_TEST);
         // bande 2 : de 15 à 40 cm, cordeau à 20 cm, donc 5 cm au-dessus du bas
-        let i = ops.iter().position(|op| *op == Op::SetLineDashPattern { dash: LineDashPattern::new(0.0, &[6.0, 3.0]) });
+        let i = ops
+            .iter()
+            .position(|op| *op == Op::SetLineDashPattern { dash: LineDashPattern::new(0.0, &[6.0, 3.0]) });
         let Some(Op::DrawLine { line }) = ops.get(i.expect("un tireté de cordeau") + 1) else { panic!() };
         assert!((line.points[0].p.y.0 / MM - 50.0).abs() < 1e-3);
         assert!((line.points[1].p.x.0 / MM - 300.0).abs() < 1e-3, "toute la largeur de l'ouvrage");

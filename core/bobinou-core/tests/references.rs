@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use bobinou_core::redressement::{self, Point};
-use bobinou_core::{bandes, pdf, tons, traces, zones};
+use bobinou_core::{bandes, pdf, tons, tracer_calque, traces, zones, Detail};
 use image::RgbImage;
 use serde_json::Value;
 
@@ -67,7 +67,8 @@ fn redressement_retrouve_le_prototype() {
         assert!((facteur - f(&r["facteur_agrandissement"])).abs() < 1e-3, "{facteur}");
 
         let attendu = rvb(&dossier.join("redresse.png"));
-        let obtenu = redressement::redresser(&rvb(&dossier.join("photo.png")), coins, largeur, hauteur).unwrap();
+        let obtenu =
+            redressement::redresser(&rvb(&dossier.join("photo.png")), coins, largeur, hauteur).unwrap();
         assert_eq!(obtenu.dimensions(), attendu.dimensions());
         // OpenCV interpole en virgule fixe (1/32 de pixel) : on tolère l'arrondi,
         // pas un décalage. Un pixel de décalage ferait des écarts de dizaines de
@@ -111,13 +112,16 @@ fn reduction_de_palette_retrouve_le_prototype() {
             let nom = n["niveau"].as_str().unwrap();
             let red = tons::quantifier(&rect, tons_du_niveau(nom));
             let total = f64::from(rect.width() * rect.height());
-            let part = |t: usize| red.labels.pixels().filter(|p| usize::from(p.0[0]) == t).count() as f64 / total;
+            let part =
+                |t: usize| red.labels.pixels().filter(|p| usize::from(p.0[0]) == t).count() as f64 / total;
 
             // Les k-moyennes partent au hasard : les tons ne sortent pas dans le même
             // ordre, et les petits tons faits des pixels de bord (les mélanges) ne
             // tombent pas au même endroit. Les tons qui comptent, si.
             let seuil = if nom == "large" { 0.0 } else { 0.02 };
-            for (py_rvb, py_part) in n["centres_rvb"].as_array().unwrap().iter().zip(n["part_brute"].as_array().unwrap()) {
+            for (py_rvb, py_part) in
+                n["centres_rvb"].as_array().unwrap().iter().zip(n["part_brute"].as_array().unwrap())
+            {
                 let py_part = f(py_part);
                 if py_part < seuil {
                     continue;
@@ -132,7 +136,12 @@ fn reduction_de_palette_retrouve_le_prototype() {
                 let d = distance_rvb(rust_rvb, py_rvb);
                 assert!(d < 6.0, "{nom} : ton {py_rvb:?} retrouvé en {rust_rvb:?} (écart {d:.1})");
                 let ecart = (part(t) - py_part).abs() * 100.0;
-                assert!(ecart < 0.5, "{nom} : ton {py_rvb:?} couvre {:.2} % contre {:.2} %", part(t) * 100.0, py_part * 100.0);
+                assert!(
+                    ecart < 0.5,
+                    "{nom} : ton {py_rvb:?} couvre {:.2} % contre {:.2} %",
+                    part(t) * 100.0,
+                    py_part * 100.0
+                );
             }
         }
     }
@@ -218,8 +227,16 @@ fn vectorisation_retrouve_le_prototype() {
                 // la simplification ne choisit pas toujours les mêmes sommets ; chaque
                 // côté reste à moins d'une tolérance du bord, ce qui borne l'écart d'aire
                 let marge = 0.01 * aire + 0.5 * f(&z["perimetre_cm"]) * tolerance_mm(nom) / 10.0;
-                assert!((rust.aire_cm2 - aire).abs() <= marge, "{nom} : aire {} contre {aire}", rust.aire_cm2);
-                assert_eq!(rust.trous_cm.len() as u64, z["trous"].as_u64().unwrap(), "{nom} : trous du ton {ton}");
+                assert!(
+                    (rust.aire_cm2 - aire).abs() <= marge,
+                    "{nom} : aire {} contre {aire}",
+                    rust.aire_cm2
+                );
+                assert_eq!(
+                    rust.trous_cm.len() as u64,
+                    z["trous"].as_u64().unwrap(),
+                    "{nom} : trous du ton {ton}"
+                );
                 // miroir et repère du tissage : la zone est au même endroit
                 let attendu = boite(z["contour_cm"].as_array().unwrap().iter().map(|p| (f(&p[0]), f(&p[1]))));
                 let obtenu = boite(rust.contour_cm.iter().map(|p| (p.x, p.y)));
@@ -230,11 +247,20 @@ fn vectorisation_retrouve_le_prototype() {
 
             let sommets: u32 = zones.iter().map(|z| z.sommets).sum();
             let sommets_py = m["sommets_total"].as_u64().unwrap() as f64;
-            assert!((f64::from(sommets) - sommets_py).abs() <= 0.1 * sommets_py, "{nom} : {sommets} sommets contre {sommets_py}");
+            assert!(
+                (f64::from(sommets) - sommets_py).abs() <= 0.1 * sommets_py,
+                "{nom} : {sommets} sommets contre {sommets_py}"
+            );
             let longueur: f64 = zones.iter().map(|z| z.perimetre_cm).sum();
             let longueur_py = f(&m["longueur_tracee_cm"]);
-            assert!((longueur - longueur_py).abs() <= 0.02 * longueur_py, "{nom} : {longueur:.1} cm tracés contre {longueur_py}");
-            eprintln!("{nom} : {} zones, {sommets} sommets ({sommets_py}), {longueur:.1} cm ({longueur_py})", zones.len());
+            assert!(
+                (longueur - longueur_py).abs() <= 0.02 * longueur_py,
+                "{nom} : {longueur:.1} cm tracés contre {longueur_py}"
+            );
+            eprintln!(
+                "{nom} : {} zones, {sommets} sommets ({sommets_py}), {longueur:.1} cm ({longueur_py})",
+                zones.len()
+            );
         }
     }
 }
@@ -244,7 +270,11 @@ fn vectorisation_retrouve_le_prototype() {
 // --------------------------------------------------------------------------- //
 
 fn pas_cm(nom: &str) -> u32 {
-    if nom == "large" { 40 } else { 20 }
+    if nom == "large" {
+        40
+    } else {
+        20
+    }
 }
 
 #[test]
@@ -273,4 +303,77 @@ fn pdf_retrouve_la_pagination_du_prototype() {
             assert_eq!(pages.len() as u64, m["pages_a4"].as_u64().unwrap(), "{nom}");
         }
     }
+}
+
+// --------------------------------------------------------------------------- //
+// La chaîne complète, de la photo au calque
+// --------------------------------------------------------------------------- //
+
+#[test]
+fn la_chaine_complete_retrouve_le_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        let (largeur, hauteur) = (f(&r["largeur_cm"]), f(&r["hauteur_cm"]));
+        let photo = fs::read(dossier.join("photo.png")).unwrap();
+        for n in niveaux(&r) {
+            let nom = n["niveau"].as_str().unwrap();
+            let detail = match nom {
+                "fin" => Detail::Fin,
+                "moyen" => Detail::Moyen,
+                _ => Detail::Large,
+            };
+            let calque = tracer_calque(photo.clone(), coins(&r).to_vec(), largeur, hauteur, detail).unwrap();
+            let m = &n["mesures"];
+            let zones_py = m["zones_fermees"].as_u64().unwrap();
+            let zones = f64::from(calque.mesures.zones_fermees);
+            eprintln!(
+                "{nom} : {zones} zones ({zones_py}), {:.1} cm tracés ({}), médiane {:.2} cm² ({})",
+                calque.mesures.longueur_tracee_cm,
+                m["longueur_tracee_cm"],
+                calque.mesures.aire_mediane_cm2,
+                m["aire_zone_cm2"]["mediane"]
+            );
+            assert_eq!(u64::from(calque.mesures.pages_a4), m["pages_a4"].as_u64().unwrap(), "{nom}");
+
+            // Les k-moyennes ne tirent pas les mêmes petits tons de bord : d'une graine
+            // à l'autre, le prototype lui-même fait naître ou disparaître des zones.
+            // Le cœur doit tomber dans sa dispersion (à l'écart de vectorisation près).
+            let d = &n["dispersion"];
+            let (zmin, zmax) = (f(&d["zones"][0]), f(&d["zones"][1]));
+            assert!((zmin..=zmax).contains(&zones), "{nom} : {zones} zones hors de [{zmin}, {zmax}]");
+            let (lmin, lmax) = (f(&d["longueur_tracee_cm"][0]), f(&d["longueur_tracee_cm"][1]));
+            let longueur = calque.mesures.longueur_tracee_cm;
+            assert!(
+                (0.99 * lmin..=1.01 * lmax).contains(&longueur),
+                "{nom} : {longueur:.1} cm tracés hors de [{lmin:.1}, {lmax:.1}]"
+            );
+
+            for t in m["surface_par_ton"].as_array().unwrap() {
+                if f(&t["part_pct"]) < 2.0 {
+                    continue;
+                }
+                let hex = t["rvb"].as_str().unwrap();
+                let py = [1, 3, 5].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap());
+                let proche = calque
+                    .tons
+                    .iter()
+                    .min_by(|a, b| {
+                        let d = |t: &bobinou_core::Ton| distance_rvb(hex_rvb(&t.rvb), py);
+                        d(a).total_cmp(&d(b))
+                    })
+                    .unwrap();
+                assert!(distance_rvb(hex_rvb(&proche.rvb), py) < 6.0, "{nom} : {hex} contre {}", proche.rvb);
+                assert!(
+                    (proche.part_pct - f(&t["part_pct"])).abs() < 0.5,
+                    "{nom} : {hex} couvre {:.1} % contre {}",
+                    proche.part_pct,
+                    t["part_pct"]
+                );
+            }
+        }
+    }
+}
+
+fn hex_rvb(hex: &str) -> [u8; 3] {
+    [1, 3, 5].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
 }
