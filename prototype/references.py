@@ -32,6 +32,7 @@ import cv2
 import numpy as np
 
 import calque
+import trouver_coins
 
 GRAINES = 12
 SORTIE = Path(__file__).resolve().parent.parent / "core/bobinou-core/tests/references"
@@ -81,12 +82,23 @@ def photographier(modele: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return photo, coins
 
 
+def feuille_de_calque() -> np.ndarray:
+    """Une feuille claire, un peu de biais, sur une table sombre : le cas `--clair`."""
+    photo = np.full((700, 520, 3), (52, 60, 71), np.uint8)
+    coins = np.array([[96, 70], [430, 98], [452, 618], [64, 600]], np.int32)
+    cv2.fillPoly(photo, [coins], (214, 226, 232))
+    # le trait du lissier, qui ne doit pas trouer la feuille
+    cv2.polylines(photo, [np.array([[150, 200], [300, 260], [380, 480]])], False,
+                  (40, 40, 40), 2)
+    return cv2.GaussianBlur(photo, (3, 3), 0)
+
+
 def ecrire_png(chemin: Path, img: np.ndarray):
     cv2.imwrite(str(chemin), img, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 
 def references(photo: np.ndarray, coins: np.ndarray, largeur: float, hauteur: float,
-               nom: str, sortie: Path = SORTIE):
+               nom: str, sortie: Path = SORTIE, feuille: np.ndarray | None = None):
     dossier = sortie / nom
     dossier.mkdir(parents=True, exist_ok=True)
     ecrire_png(dossier / "photo.png", photo)
@@ -94,15 +106,24 @@ def references(photo: np.ndarray, coins: np.ndarray, largeur: float, hauteur: fl
     rect = calque.redresser(photo, coins, largeur, hauteur)
     ecrire_png(dossier / "redresse.png", rect)
 
+    def pieces(img, clair):
+        return [{"aire": float(aire), "coins": quad.tolist(), "boite": list(boite)}
+                for aire, quad, boite in trouver_coins.candidats(img, clair=clair)]
+
     resultat = {
         "largeur_cm": largeur,
         "hauteur_cm": hauteur,
         "coins": coins.tolist(),
         "coins_ordonnes": calque.ordonner_coins(coins).tolist(),
+        "pieces": pieces(photo, False),
         "facteur_agrandissement": float(calque.facteur_agrandissement(coins, largeur,
                                                                       hauteur)),
         "niveaux": [],
     }
+
+    if feuille is not None:
+        ecrire_png(dossier / "feuille.png", feuille)
+        resultat["pieces_claires"] = pieces(feuille, True)
 
     for niveau in calque.NIVEAUX:
         # chaque étape repart de la sortie Python de l'étape d'avant : un écart se lit
@@ -195,7 +216,9 @@ def main():
                          np.float32)
     else:
         photo, coins = photographier(modele_synthetique())
-    references(photo, coins, args.largeur, args.hauteur, args.nom, args.sortie)
+        feuille = feuille_de_calque()
+    references(photo, coins, args.largeur, args.hauteur, args.nom, args.sortie,
+               None if args.photo else feuille)
 
 
 if __name__ == "__main__":

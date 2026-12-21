@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use bobinou_core::redressement::{self, Point};
-use bobinou_core::{bandes, pdf, tons, tracer_calque, traces, zones, Detail};
+use bobinou_core::{bandes, coins as cadrage, pdf, tons, tracer_calque, traces, zones, Detail};
 use image::RgbImage;
 use serde_json::Value;
 
@@ -55,6 +55,35 @@ fn coins(r: &Value) -> [Point; 4] {
 
 fn f(v: &Value) -> f64 {
     v.as_f64().unwrap()
+}
+
+// --------------------------------------------------------------------------- //
+// 0. Cadrage : les pièces et leurs coins (trouver_coins.py)
+// --------------------------------------------------------------------------- //
+
+fn comparer_pieces(obtenues: &[bobinou_core::Piece], attendues: &Value, quoi: &str) {
+    let attendues = attendues.as_array().unwrap();
+    assert_eq!(obtenues.len(), attendues.len(), "{quoi} : nombre de pièces");
+    for (rust, py) in obtenues.iter().zip(attendues) {
+        let aire = f(&py["aire"]);
+        assert!((rust.aire_px - aire).abs() <= 0.01 * aire, "{quoi} : aire {} contre {aire}", rust.aire_px);
+        for (c, p) in rust.coins.iter().zip(py["coins"].as_array().unwrap()) {
+            let d = (c.x - f(&p[0])).hypot(c.y - f(&p[1]));
+            assert!(d <= 3.0, "{quoi} : coin {c:?} contre {p} ({d:.1} px)");
+        }
+    }
+}
+
+#[test]
+fn cadrage_retrouve_le_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        comparer_pieces(&cadrage::candidats(&rvb(&dossier.join("photo.png")), false), &r["pieces"], "photo");
+        if dossier.join("feuille.png").exists() {
+            let obtenues = cadrage::candidats(&rvb(&dossier.join("feuille.png")), true);
+            comparer_pieces(&obtenues, &r["pieces_claires"], "feuille claire");
+        }
+    }
 }
 
 // --------------------------------------------------------------------------- //
