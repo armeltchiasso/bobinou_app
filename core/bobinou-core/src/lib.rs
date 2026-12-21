@@ -9,6 +9,7 @@
 //! `prototype/references.py`). Portés :
 //!
 //!   * `niveau`       — le curseur de détail et ses trois conséquences ;
+//!   * `coins`        — les pièces repérées sur la photo, leurs coins proposés ;
 //!   * `redressement` — la photo remise d'aplomb, à l'échelle de l'ouvrage ;
 //!   * `tons`         — la réduction de palette, en Lab ;
 //!   * `zones`        — les îlots sous l'aire minimale absorbés ;
@@ -17,14 +18,13 @@
 //!   * `pdf`          — le calque 1:1 imprimable, témoin de 100 mm compris ;
 //!   * `calque`       — la chaîne complète, telle que l'interface l'appelle ;
 //!   * `chiffrage`    — le poids de trame et de chaîne.
-//!
-//! Reste à porter : la détection automatique des coins (`trouver_coins.py`).
 
 uniffi::setup_scaffolding!();
 
 pub mod bandes;
 pub mod calque;
 pub mod chiffrage;
+pub mod coins;
 pub mod niveau;
 pub mod pdf;
 pub mod redressement;
@@ -35,6 +35,7 @@ pub mod zones;
 pub use bandes::{decouper, recouvrement_cm, Bande, RECOUVREMENT_CM};
 pub use calque::{agrandissement, calque_pdf, tracer_calque, Calque, ErreurCalque, Mesures, Ton};
 pub use chiffrage::{chiffrer, contextures, Chiffrage, Contexture, ErreurChiffrage};
+pub use coins::{trouver_pieces, Piece};
 pub use niveau::{niveau, Detail, Niveau};
 pub use redressement::Point;
 pub use traces::Zone;

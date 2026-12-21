@@ -43,7 +43,7 @@ impl Zone {
     }
 }
 
-type Px = (f64, f64);
+pub(crate) type Px = (f64, f64);
 
 /// Comme `CHAIN_APPROX_SIMPLE` : on ne garde que les points où la chaîne tourne.
 /// Les points reviennent dans le repère de l'image, sans le cadre ajouté.
@@ -59,11 +59,11 @@ fn sommets_de_chaine(points: &[imageproc::point::Point<i32>]) -> Vec<Px> {
         .collect()
 }
 
-fn aire(anneau: &[Px]) -> f64 {
+pub(crate) fn aire(anneau: &[Px]) -> f64 {
     Polygon::new(LineString::from(anneau.to_vec()), Vec::new()).unsigned_area()
 }
 
-fn perimetre(anneau: &[Px]) -> f64 {
+pub(crate) fn perimetre(anneau: &[Px]) -> f64 {
     let mut ferme = anneau.to_vec();
     if let Some(&premier) = anneau.first() {
         ferme.push(premier);
@@ -72,7 +72,7 @@ fn perimetre(anneau: &[Px]) -> f64 {
 }
 
 /// Simplification d'un contour fermé, comme `cv2.approxPolyDP(c, eps, True)`.
-fn simplifier(contour: &[Px], eps: f64) -> Vec<Px> {
+pub(crate) fn simplifier(contour: &[Px], eps: f64) -> Vec<Px> {
     let n = contour.len();
     if n < 3 {
         return contour.to_vec();
@@ -150,6 +150,25 @@ fn simplifier(contour: &[Px], eps: f64) -> Vec<Px> {
     sortie
 }
 
+/// Les bords des régions où `dedans` est vrai, comme `cv2.findContours(...,
+/// CHAIN_APPROX_SIMPLE)` : les contours d'`imageproc` (type, parent) et, pour
+/// chacun, ses sommets dans le repère de l'image.
+pub(crate) fn suivre_bords(
+    largeur: u32,
+    hauteur: u32,
+    dedans: impl Fn(u32, u32) -> bool,
+) -> (Vec<Contour<i32>>, Vec<Vec<Px>>) {
+    // un pixel de fond tout autour : OpenCV fait comme si l'image en avait un,
+    // `imageproc` se trompe de type de bord sur une zone qui touche le cadre
+    let masque = GrayImage::from_fn(largeur + 2, hauteur + 2, |x, y| {
+        let cadre = (1..=largeur).contains(&x) && (1..=hauteur).contains(&y);
+        Luma([if cadre && dedans(x - 1, y - 1) { 255 } else { 0 }])
+    });
+    let contours: Vec<Contour<i32>> = find_contours(&masque);
+    let chaines = contours.iter().map(|c| sommets_de_chaine(&c.points)).collect();
+    (contours, chaines)
+}
+
 fn en_cm(anneau: &[Px]) -> Vec<Point> {
     anneau.iter().map(|&(x, y)| Point::new(x / PX_PAR_CM, y / PX_PAR_CM)).collect()
 }
@@ -167,14 +186,8 @@ pub fn vectoriser(labels: &GrayImage, tolerance_mm: f64, aire_min_cm2: f64) -> V
 
     let mut zones = Vec::new();
     for ton in (0..=255u8).filter(|&t| presents[usize::from(t)]) {
-        // un pixel de fond tout autour : OpenCV fait comme si l'image en avait un,
-        // `imageproc` se trompe de type de bord sur une zone qui touche le cadre
-        let masque = GrayImage::from_fn(labels.width() + 2, labels.height() + 2, |x, y| {
-            let dedans = (1..=labels.width()).contains(&x) && (1..=labels.height()).contains(&y);
-            Luma([if dedans && labels.get_pixel(x - 1, y - 1).0[0] == ton { 255 } else { 0 }])
-        });
-        let contours: Vec<Contour<i32>> = find_contours(&masque);
-        let chaines: Vec<Vec<Px>> = contours.iter().map(|c| sommets_de_chaine(&c.points)).collect();
+        let (contours, chaines) =
+            suivre_bords(labels.width(), labels.height(), |x, y| labels.get_pixel(x, y).0[0] == ton);
 
         for (i, c) in contours.iter().enumerate() {
             if c.border_type != BorderType::Outer || aire(&chaines[i]) < aire_min_px {
