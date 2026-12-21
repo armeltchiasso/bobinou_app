@@ -19,6 +19,7 @@ uniffi::setup_scaffolding!();
 pub mod bandes;
 pub mod chiffrage;
 pub mod niveau;
+pub mod pdf;
 pub mod redressement;
 pub mod tons;
 pub mod traces;
