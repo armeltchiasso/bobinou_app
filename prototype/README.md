@@ -23,6 +23,7 @@ Testé sur Python 3.12 / Windows. Rien n'est propre à la plateforme.
 | `calque.py` | La chaîne complète : photo → calque imprimable en bandes |
 | `comparer.py` | Confronte un calque généré au calque fait main correspondant |
 | `sensibilite.py` | Ce qui pèse sur le chiffrage, et quelle marge met à l'abri |
+| `references.py` | Les sorties étape par étape que le cœur Rust doit retrouver |
 
 ### Cadrer
 
@@ -107,6 +108,31 @@ Point de méthode à ne pas perdre : la contexture se tire **par rang entier** d
 table de Galice p. 22. Le métrage au kilo et les fils/cm y montent ensemble ; les
 faire varier séparément fabrique des contextures qui n'existent pas, et un faux
 résultat à 30 % d'amplitude.
+
+## Les références du cœur Rust
+
+Le cœur (`core/bobinou-core`) porte cette chaîne étape par étape, et chaque étape
+est testée contre ce que `calque.py` sort sur les mêmes entrées
+(`core/bobinou-core/tests/references.rs`). `references.py` les produit :
+
+```
+python references.py                       # le cas synthétique, versionné
+python references.py --photo IMG_1217.jpeg --coins "..." \
+    --largeur 60 --hauteur 100 --nom IMG_1217 --sortie ~/bobinou-references
+BOBINOU_REFERENCES=~/bobinou-references cargo test     # dans core/
+```
+
+Le cas synthétique est un modèle d'aplats (six tons, des mouchetés, des formes
+trouées) photographié de biais : on connaît ses coins, et il tient dans le dépôt.
+Une vraie photo n'est pas versionnée : ses références vont dans un dossier à part,
+que `BOBINOU_REFERENCES` désigne aux tests.
+
+Chaque étape repart de la sortie Python de l'étape d'avant, pour qu'un écart se
+lise là où il naît. Redressement, nettoyage, vectorisation et pagination se
+retrouvent au pixel ou à la virgule près. La chaîne complète, non : les
+k-moyennes partent au hasard, et **le prototype lui-même** varie de ±20 % de zones
+et de tracé d'une graine à l'autre en `fin` et `moyen` (`large` est stable). Le
+script mesure cette dispersion sur 12 graines, et le cœur doit tomber dedans.
 
 ## Ce qui reste à faire
 

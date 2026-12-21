@@ -2,8 +2,14 @@
 //!
 //! Les références sont produites par `prototype/references.py` dans
 //! `tests/references/<cas>/`. Chaque étape repart de la sortie Python de l'étape
-//! d'avant, pour qu'un écart se lise là où il naît. Un cas ajouté (une vraie photo)
-//! est testé sans toucher à ce fichier.
+//! d'avant, pour qu'un écart se lise là où il naît. Un cas ajouté est testé sans
+//! toucher à ce fichier ; les vraies photos restent hors dépôt :
+//!
+//! ```text
+//! python prototype/references.py --photo IMG_1217.jpeg --coins "..." \
+//!     --largeur 60 --hauteur 100 --nom IMG_1217 --sortie ~/bobinou-references
+//! BOBINOU_REFERENCES=~/bobinou-references cargo test
+//! ```
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,10 +19,14 @@ use bobinou_core::{bandes, pdf, tons, tracer_calque, traces, zones, Detail};
 use image::RgbImage;
 use serde_json::Value;
 
+/// Les cas versionnés, plus ceux d'un dossier hors dépôt désigné par
+/// `BOBINOU_REFERENCES` (les vraies photos, qu'on ne versionne pas).
 fn cas() -> Vec<PathBuf> {
-    let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/references");
-    let mut cas: Vec<_> = fs::read_dir(racine)
-        .expect("tests/references manquant : lancer prototype/references.py")
+    let mut racines = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/references")];
+    racines.extend(std::env::var_os("BOBINOU_REFERENCES").map(PathBuf::from));
+    let mut cas: Vec<_> = racines
+        .iter()
+        .flat_map(|r| fs::read_dir(r).unwrap_or_else(|e| panic!("{r:?} : {e}")))
         .map(|e| e.unwrap().path())
         .filter(|p| p.join("references.json").exists())
         .collect();

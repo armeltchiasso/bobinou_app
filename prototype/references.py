@@ -13,7 +13,10 @@ d'un objectif. On connaît ses coins au pixel près, et elle tient dans le dép�
 Une vraie photo s'ajoute de la même façon :
 
     python references.py --photo IMG_1217.jpeg --coins "..." \
-        --largeur 60 --hauteur 100 --nom IMG_1217
+        --largeur 60 --hauteur 100 --nom IMG_1217 --sortie ~/bobinou-references
+    BOBINOU_REFERENCES=~/bobinou-references cargo test
+
+Les vraies photos ne sont pas versionnées : elles restent dans un dossier à part.
 
 Usage :
     python references.py                    # le cas synthétique
@@ -83,8 +86,8 @@ def ecrire_png(chemin: Path, img: np.ndarray):
 
 
 def references(photo: np.ndarray, coins: np.ndarray, largeur: float, hauteur: float,
-               nom: str):
-    dossier = SORTIE / nom
+               nom: str, sortie: Path = SORTIE):
+    dossier = sortie / nom
     dossier.mkdir(parents=True, exist_ok=True)
     ecrire_png(dossier / "photo.png", photo)
 
@@ -180,6 +183,8 @@ def main():
     ap.add_argument("--largeur", type=float, default=30.0)
     ap.add_argument("--hauteur", type=float, default=50.0)
     ap.add_argument("--nom", type=str, default="synthetique")
+    ap.add_argument("--sortie", type=Path, default=SORTIE,
+                    help="hors dépôt pour une vraie photo : BOBINOU_REFERENCES=ce dossier cargo test")
     args = ap.parse_args()
 
     if args.photo:
@@ -190,7 +195,7 @@ def main():
                          np.float32)
     else:
         photo, coins = photographier(modele_synthetique())
-    references(photo, coins, args.largeur, args.hauteur, args.nom)
+    references(photo, coins, args.largeur, args.hauteur, args.nom, args.sortie)
 
 
 if __name__ == "__main__":
