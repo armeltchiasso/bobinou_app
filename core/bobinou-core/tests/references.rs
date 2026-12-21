@@ -1,0 +1,139 @@
+//! Le cœur doit retrouver les chiffres du prototype Python.
+//!
+//! Les références sont produites par `prototype/references.py` dans
+//! `tests/references/<cas>/`. Chaque étape repart de la sortie Python de l'étape
+//! d'avant, pour qu'un écart se lise là où il naît. Un cas ajouté (une vraie photo)
+//! est testé sans toucher à ce fichier.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use bobinou_core::redressement::{self, Point};
+use bobinou_core::tons;
+use image::RgbImage;
+use serde_json::Value;
+
+fn cas() -> Vec<PathBuf> {
+    let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/references");
+    let mut cas: Vec<_> = fs::read_dir(racine)
+        .expect("tests/references manquant : lancer prototype/references.py")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("references.json").exists())
+        .collect();
+    cas.sort();
+    assert!(!cas.is_empty());
+    cas
+}
+
+fn references(dossier: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(dossier.join("references.json")).unwrap()).unwrap()
+}
+
+fn rvb(chemin: &Path) -> RgbImage {
+    image::open(chemin).unwrap().to_rgb8()
+}
+
+fn coins(r: &Value) -> [Point; 4] {
+    let c: Vec<Point> = r["coins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| Point::new(p[0].as_f64().unwrap(), p[1].as_f64().unwrap()))
+        .collect();
+    [c[0], c[1], c[2], c[3]]
+}
+
+fn f(v: &Value) -> f64 {
+    v.as_f64().unwrap()
+}
+
+// --------------------------------------------------------------------------- //
+// 1. Redressement
+// --------------------------------------------------------------------------- //
+
+#[test]
+fn redressement_retrouve_le_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        let (largeur, hauteur) = (f(&r["largeur_cm"]), f(&r["hauteur_cm"]));
+        let coins = coins(&r);
+
+        let ordonnes = redressement::ordonner_coins(coins);
+        for (rust, py) in ordonnes.iter().zip(r["coins_ordonnes"].as_array().unwrap()) {
+            assert_eq!((rust.x, rust.y), (f(&py[0]), f(&py[1])), "{dossier:?}");
+        }
+
+        let facteur = redressement::facteur_agrandissement(coins, largeur, hauteur);
+        assert!((facteur - f(&r["facteur_agrandissement"])).abs() < 1e-3, "{facteur}");
+
+        let attendu = rvb(&dossier.join("redresse.png"));
+        let obtenu = redressement::redresser(&rvb(&dossier.join("photo.png")), coins, largeur, hauteur).unwrap();
+        assert_eq!(obtenu.dimensions(), attendu.dimensions());
+        // OpenCV interpole en virgule fixe (1/32 de pixel) : on tolère l'arrondi,
+        // pas un décalage. Un pixel de décalage ferait des écarts de dizaines de
+        // niveaux sur chaque bord.
+        let ecarts: Vec<u8> =
+            obtenu.as_raw().iter().zip(attendu.as_raw()).map(|(a, b)| a.abs_diff(*b)).collect();
+        let moyen = ecarts.iter().map(|&e| f64::from(e)).sum::<f64>() / ecarts.len() as f64;
+        let gros = ecarts.iter().filter(|&&e| e > 8).count() as f64 / ecarts.len() as f64;
+        assert!(moyen < 0.5, "écart moyen {moyen:.3} niveau(x) sur {dossier:?}");
+        assert!(gros < 1e-3, "{:.4} % de pixels à plus de 8 niveaux", gros * 100.0);
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// 2. Réduction de palette
+// --------------------------------------------------------------------------- //
+
+fn niveaux(r: &Value) -> &Vec<Value> {
+    r["niveaux"].as_array().unwrap()
+}
+
+fn tons_du_niveau(nom: &str) -> u32 {
+    match nom {
+        "fin" => 16,
+        "moyen" => 12,
+        "large" => 6,
+        autre => panic!("niveau inconnu {autre}"),
+    }
+}
+
+fn distance_rvb(a: [u8; 3], b: [u8; 3]) -> f64 {
+    a.iter().zip(b).map(|(&x, y)| (f64::from(x) - f64::from(y)).powi(2)).sum::<f64>().sqrt()
+}
+
+#[test]
+fn reduction_de_palette_retrouve_le_prototype() {
+    for dossier in cas() {
+        let r = references(&dossier);
+        let rect = rvb(&dossier.join("redresse.png"));
+        for n in niveaux(&r) {
+            let nom = n["niveau"].as_str().unwrap();
+            let red = tons::quantifier(&rect, tons_du_niveau(nom));
+            let total = f64::from(rect.width() * rect.height());
+            let part = |t: usize| red.labels.pixels().filter(|p| usize::from(p.0[0]) == t).count() as f64 / total;
+
+            // Les k-moyennes partent au hasard : les tons ne sortent pas dans le même
+            // ordre, et les petits tons faits des pixels de bord (les mélanges) ne
+            // tombent pas au même endroit. Les tons qui comptent, si.
+            let seuil = if nom == "large" { 0.0 } else { 0.02 };
+            for (py_rvb, py_part) in n["centres_rvb"].as_array().unwrap().iter().zip(n["part_brute"].as_array().unwrap()) {
+                let py_part = f(py_part);
+                if py_part < seuil {
+                    continue;
+                }
+                let py_rvb = [0, 1, 2].map(|i| py_rvb[i].as_u64().unwrap() as u8);
+                let (t, &rust_rvb) = red
+                    .centres
+                    .iter()
+                    .enumerate()
+                    .min_by(|a, b| distance_rvb(*a.1, py_rvb).total_cmp(&distance_rvb(*b.1, py_rvb)))
+                    .unwrap();
+                let d = distance_rvb(rust_rvb, py_rvb);
+                assert!(d < 6.0, "{nom} : ton {py_rvb:?} retrouvé en {rust_rvb:?} (écart {d:.1})");
+                let ecart = (part(t) - py_part).abs() * 100.0;
+                assert!(ecart < 0.5, "{nom} : ton {py_rvb:?} couvre {:.2} % contre {:.2} %", part(t) * 100.0, py_part * 100.0);
+            }
+        }
+    }
+}
